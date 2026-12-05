@@ -116,331 +116,35 @@
     const { useState, useEffect, useMemo, useRef, useCallback } = React;
 
     // =========================================================================
-    // 1. SAFE STORAGE HELPER (WORKS EVEN IN SANDBOXED IFRAMES LIKE GOOGLE SITES)
+    // 1. SAFE STORAGE HELPER (FALLBACK FOR RESTRICTED EMBEDS / PRIVATE BROWSING)
     // =========================================================================
-    const memoryFallback = {};
+    const memoryFallbackStore = {};
     const safeStorage = {
       get(key) {
         try {
           return window.localStorage.getItem(key);
         } catch {
-          return memoryFallback[key] ?? null;
+          return memoryFallbackStore[key] || null;
         }
       },
       set(key, value) {
         try {
           window.localStorage.setItem(key, value);
-          return true;
         } catch {
-          memoryFallback[key] = value;
-          return false;
+          memoryFallbackStore[key] = value;
         }
       },
       remove(key) {
         try {
           window.localStorage.removeItem(key);
         } catch {
-          delete memoryFallback[key];
+          delete memoryFallbackStore[key];
         }
       }
     };
 
     // =========================================================================
-    // 2. CRISP INLINE SVG ICONS (ZERO EXTERNAL ICON FONT DEPENDENCIES)
-    // =========================================================================
-    const Icon = ({ name, className = "w-4 h-4" }) => {
-      const icons = {
-        flask: (
-          <>
-            <path d="M10 2v7.31" />
-            <path d="M14 9.3V1.99" />
-            <path d="M8.5 2h7" />
-            <path d="M14 9.3a6.5 6.5 0 1 1-4 0" />
-            <path d="M5.52 16h12.96" />
-          </>
-        ),
-        dashboard: (
-          <>
-            <rect width="7" height="9" x="3" y="3" rx="1" />
-            <rect width="7" height="5" x="14" y="3" rx="1" />
-            <rect width="7" height="9" x="14" y="12" rx="1" />
-            <rect width="7" height="5" x="3" y="16" rx="1" />
-          </>
-        ),
-        book: (
-          <>
-            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-          </>
-        ),
-        layers: (
-          <>
-            <polygon points="12 2 2 7 12 12 22 7 12 2" />
-            <polyline points="2 17 12 22 22 17" />
-            <polyline points="2 12 12 17 22 12" />
-          </>
-        ),
-        fileText: (
-          <>
-            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
-            <polyline points="14 2 14 8 20 8" />
-            <line x1="16" x2="8" y1="13" y2="13" />
-            <line x1="16" x2="8" y1="17" y2="17" />
-            <line x1="10" x2="8" y1="9" y2="9" />
-          </>
-        ),
-        plus: (
-          <>
-            <line x1="12" x2="12" y1="5" y2="19" />
-            <line x1="5" x2="19" y1="12" y2="12" />
-          </>
-        ),
-        search: (
-          <>
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" x2="16.65" y1="21" y2="16.65" />
-          </>
-        ),
-        camera: (
-          <>
-            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
-            <circle cx="12" cy="13" r="3" />
-          </>
-        ),
-        image: (
-          <>
-            <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
-            <circle cx="9" cy="9" r="2" />
-            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
-          </>
-        ),
-        checkCircle: (
-          <>
-            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-            <polyline points="22 4 12 14.01 9 11.01" />
-          </>
-        ),
-        alertCircle: (
-          <>
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" x2="12" y1="8" y2="12" />
-            <line x1="12" x2="12.01" y1="16" y2="16" />
-          </>
-        ),
-        alertTriangle: (
-          <>
-            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-            <line x1="12" x2="12" y1="9" y2="13" />
-            <line x1="12" x2="12.01" y1="17" y2="17" />
-          </>
-        ),
-        edit: (
-          <>
-            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-            <path d="m15 5 4 4" />
-          </>
-        ),
-        trash: (
-          <>
-            <path d="M3 6h18" />
-            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-          </>
-        ),
-        rotate: (
-          <>
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-            <path d="M3 3v5h5" />
-          </>
-        ),
-        chevronRight: <polyline points="9 18 15 12 9 6" />,
-        chevronLeft: <polyline points="15 18 9 12 15 6" />,
-        star: (
-          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-        ),
-        sparkles: (
-          <>
-            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-            <path d="M5 3v4" />
-            <path d="M19 17v4" />
-            <path d="M3 5h4" />
-            <path d="M17 19h4" />
-          </>
-        ),
-        wand: (
-          <>
-            <path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.21 1.21 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z" />
-            <path d="m14 7 3 3" />
-            <path d="M5 6v4" />
-            <path d="M19 14v4" />
-            <path d="M10 2v2" />
-            <path d="M7 8H3" />
-            <path d="M21 16h-4" />
-            <path d="M11 3H9" />
-          </>
-        ),
-        download: (
-          <>
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" x2="12" y1="15" y2="3" />
-          </>
-        ),
-        upload: (
-          <>
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="17 8 12 3 7 8" />
-            <line x1="12" x2="12" y1="3" y2="15" />
-          </>
-        ),
-        x: (
-          <>
-            <line x1="18" x2="6" y1="6" y2="18" />
-            <line x1="6" x2="18" y1="6" y2="18" />
-          </>
-        ),
-        zoomIn: (
-          <>
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" x2="16.65" y1="21" y2="16.65" />
-            <line x1="11" x2="11" y1="8" y2="14" />
-            <line x1="8" x2="14" y1="11" y2="11" />
-          </>
-        ),
-        printer: (
-          <>
-            <polyline points="6 9 6 2 18 2 18 9" />
-            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-            <rect width="12" height="8" x="6" y="14" />
-          </>
-        ),
-        award: (
-          <>
-            <circle cx="12" cy="8" r="6" />
-            <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
-          </>
-        ),
-        beaker: (
-          <>
-            <path d="M4.5 3h15" />
-            <path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3" />
-            <path d="M6 14h12" />
-          </>
-        ),
-        eye: (
-          <>
-            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-            <circle cx="12" cy="12" r="3" />
-          </>
-        ),
-        eyeOff: (
-          <>
-            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-            <line x1="2" x2="22" y1="2" y2="22" />
-          </>
-        ),
-        clipboard: (
-          <>
-            <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
-            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-          </>
-        ),
-        brain: (
-          <>
-            <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
-            <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
-            <path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" />
-          </>
-        ),
-        cloud: (
-          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
-        ),
-        cloudOff: (
-          <>
-            <path d="m2 2 20 20" />
-            <path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193" />
-            <path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07" />
-          </>
-        ),
-        settings: (
-          <>
-            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-            <circle cx="12" cy="12" r="3" />
-          </>
-        ),
-        logOut: (
-          <>
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" x2="9" y1="12" y2="12" />
-          </>
-        ),
-        loader: (
-          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-        ),
-        google: (
-          <g fill="none" stroke="none">
-            <path
-              fill="#EA4335"
-              d="M12 5c1.617 0 3.077.557 4.223 1.65l3.167-3.167C17.475 1.698 14.977.6 12 .6 7.547.6 3.7 3.155 1.835 6.885l3.693 2.865C6.4 7.125 8.973 5 12 5z"
-            />
-            <path
-              fill="#4285F4"
-              d="M23.49 12.275c0-.85-.075-1.675-.215-2.475H12v4.685h6.445c-.28 1.495-1.12 2.765-2.385 3.615l3.675 2.85c2.15-1.98 3.755-4.9 3.755-8.675z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.528 14.25A7.01 7.01 0 0 1 5.15 12c0-.785.138-1.545.378-2.25L1.835 6.885A11.38 11.38 0 0 0 .6 12c0 1.84.44 3.58 1.235 5.115l3.693-2.865z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 23.4c3.24 0 5.955-1.07 7.94-2.9l-3.675-2.85c-1.075.72-2.45 1.15-4.265 1.15-3.027 0-5.6-2.125-6.472-4.75l-3.693 2.865C3.7 20.845 7.547 23.4 12 23.4z"
-            />
-          </g>
-        ),
-        target: (
-          <>
-            <circle cx="12" cy="12" r="10" />
-            <circle cx="12" cy="12" r="6" />
-            <circle cx="12" cy="12" r="2" />
-          </>
-        ),
-        calendar: (
-          <>
-            <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-            <line x1="16" x2="16" y1="2" y2="6" />
-            <line x1="8" x2="8" y1="2" y2="6" />
-            <line x1="3" x2="21" y1="10" y2="10" />
-          </>
-        ),
-        gauge: (
-          <>
-            <path d="m12 14 4-4" />
-            <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-          </>
-        )
-      };
-
-      return (
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={className}
-        >
-          {icons[name] || null}
-        </svg>
-      );
-    };
-
-    // =========================================================================
-    // 3. HKDSE CHEMISTRY SYLLABUS DATA (TOPICS 1-14) & 1 TO 5** GRADE SCALE
+    // 2. HKDSE CHEMISTRY SYLLABUS DATA (COMPULSORY 1-12 & ELECTIVES 13-14)
     // =========================================================================
     const DSE_TOPICS = [
       {
@@ -557,6 +261,38 @@
       }
     ];
 
+    const DSE_GRADES = ['1', '2', '3', '4', '5', '5*', '5**'];
+
+    const GRADE_META = {
+      '1': { label: 'Level 1 (Foundation)', badge: 'bg-slate-100 text-slate-700 border-slate-300' },
+      '2': { label: 'Level 2 (Basic)', badge: 'bg-stone-100 text-stone-700 border-stone-300' },
+      '3': { label: 'Level 3 (Standard)', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+      '4': { label: 'Level 4 (Solid)', badge: 'bg-teal-50 text-teal-700 border-teal-200' },
+      '5': { label: 'Level 5 (Strong)', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      '5*': { label: 'Level 5* (High-Order)', badge: 'bg-amber-50 text-amber-800 border-amber-300' },
+      '5**': { label: 'Level 5** (Top 1% Trap)', badge: 'bg-rose-50 text-rose-800 border-rose-300' }
+    };
+
+    const PAPER_YEAR_PRESETS = [
+      '2025',
+      '2024',
+      '2023',
+      '2022',
+      '2021',
+      '2020',
+      '2019',
+      '2018',
+      '2017',
+      '2016',
+      '2015',
+      '2014',
+      '2013',
+      '2012',
+      'Practice Paper',
+      'Sample Paper',
+      'School Mock'
+    ];
+
     const PAPER_TYPES = [
       'Paper 1A (MC)',
       'Paper 1B (Structured)',
@@ -589,26 +325,8 @@
       }
     };
 
-    const DSE_GRADES = ['1', '2', '3', '4', '5', '5*', '5**'];
-
-    const GRADE_META = {
-      '1': { label: 'Level 1 • Basic Recall', badge: 'bg-slate-100 text-slate-700 border-slate-300' },
-      '2': { label: 'Level 2 • Foundation', badge: 'bg-slate-100 text-slate-800 border-slate-300' },
-      '3': { label: 'Level 3 • Standard', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
-      '4': { label: 'Level 4 • Solid Core', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-      '5': { label: 'Level 5 • Upper Tier', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
-      '5*': { label: 'Level 5* • Multi-Concept', badge: 'bg-amber-50 text-amber-800 border-amber-300' },
-      '5**': { label: 'Level 5** • Top 1% Trap', badge: 'bg-rose-100 text-rose-800 border-rose-300' }
-    };
-
-    const PAPER_YEAR_PRESETS = [
-      '2026', '2025', '2024', '2023', '2022', '2021', '2020',
-      '2019', '2018', '2017', '2016', '2015', '2014', '2013', '2012',
-      'Sample Paper', 'Practice Paper', 'School Mock'
-    ];
-
     // =========================================================================
-    // 4. STARTER HKDSE SAMPLE DATA (FOR IMMEDIATE USE BEFORE FIRST UPLOAD)
+    // 3. SAMPLE REALISTIC HKDSE MISTAKES, FLASHCARDS, NOTES & CONCEPT MCs
     // =========================================================================
     const INITIAL_MISTAKES = [
       {
@@ -616,9 +334,9 @@
         topicId: 6,
         paper: 'Paper 1B (Structured)',
         paperYear: '2022',
-        userDifficulty: '5*',
+        userDifficulty: '5',
         aiDifficulty: '5*',
-        aiDifficultyReason: '5* — Classic HKEAA keyword trap requiring comparison of intermolecular forces and energy required.',
+        aiDifficultyReason: '5* — HKEAA strictly penalizes any mention of covalent bond breaking during boiling.',
         errorType: 'Keyword / Marking Scheme Precision',
         title: 'Comparing boiling points of H₂O vs H₂S (Intermolecular forces vs Covalent bonds)',
         questionPrompt:
@@ -637,16 +355,16 @@
         id: 'm-sample-2',
         topicId: 8,
         paper: 'Paper 1B (Structured)',
-        paperYear: '2021',
-        userDifficulty: '5**',
+        paperYear: '2023',
+        userDifficulty: '5*',
         aiDifficulty: '5*',
-        aiDifficultyReason: '5* — Tests strict standard state symbols, fractional O₂ coefficient, and 298 K / 1 atm definition.',
+        aiDifficultyReason: '5* — Requires exact stoichiometry for 1 mole formed plus standard states and state symbols.',
         errorType: 'Keyword / Marking Scheme Precision',
         title: 'Standard Enthalpy Change of Formation (ΔH°f) Definition & State Symbols',
         questionPrompt:
           'Write the thermochemical equation representing the standard enthalpy change of formation of liquid ethanol, C₂H₅OH(l), and state the standard conditions.',
         myMistake:
-          'Balanced with 3O₂ instead of 1/2 O₂, wrote H₂(l) instead of H₂(g), and forgot "1 mole of compound" and "298 K (25 °C) and 1 atm".',
+          'Balanced with 3O₂ instead of ½O₂, wrote H₂(l) instead of H₂(g), and forgot "1 mole of compound" and "298 K (25 °C) and 1 atm".',
         markingScheme:
           'Equation: 2C(graphite / s) + 3H₂(g) + ½O₂(g) → C₂H₅OH(l)\n• Must form ONE MOLE of the compound from its constituent elements in their standard states at 298 K (25 °C) and 1 atm.\n• Never omit state symbols (s), (l), (g)!',
         keywords: '1 mole of compound; constituent elements in standard states; 298 K, 1 atm; state symbols',
@@ -659,18 +377,18 @@
         id: 'm-sample-3',
         topicId: 7,
         paper: 'Paper 1B (Structured)',
-        paperYear: '2023',
-        userDifficulty: '5*',
+        paperYear: '2024',
+        userDifficulty: '5**',
         aiDifficulty: '5**',
-        aiDifficultyReason: '5** — High-frequency DSE trap confusing anode halide concentration effect with cathode ECS discharge.',
+        aiDifficultyReason: '5** — Classic concentration-effect trap at cathode vs anode in brine electrolysis.',
         errorType: 'Experimental Procedure / Observation',
         title: 'Electrolysis of Concentrated NaCl(aq) using Graphite Electrodes (Brine)',
         questionPrompt:
           'State and explain the expected observation around the cathode when concentrated sodium chloride solution is electrolysed using carbon electrodes.',
         myMistake:
-          'Said Na(s) is deposited at the cathode because Na⁺ has higher concentration, and forgot phenolphthalein colour change if indicator is added.',
+          'Said Na(s) is deposited at the cathode because Na⁺ has higher concentration, and forgot indicator colour change.',
         markingScheme:
-          '• Observation: Colourless gas bubbles are evolved.\n• Explanation: H⁺(aq) and Na⁺(aq) are attracted to the cathode. H⁺(aq) is preferentially discharged because H⁺(aq) is a stronger oxidizing agent (lower position in ECS) than Na⁺(aq): 2H⁺(aq) + 2e⁻ → H₂(g).\n• (If universal indicator / phenolphthalein present: turns blue/purple or pink due to excess OH⁻(aq)).',
+          '• Observation: Colourless gas bubbles are evolved.\n• Explanation: H⁺(aq) and Na⁺(aq) are attracted to the cathode. H⁺(aq) is preferentially discharged because H⁺(aq) is a stronger oxidizing agent (lower position in ECS) than Na⁺(aq): 2H⁺(aq) + 2e⁻ → H₂(g).',
         keywords: 'preferentially discharged; stronger oxidizing agent; colourless gas bubbles',
         status: 'needs_review',
         image: null,
@@ -681,10 +399,10 @@
         id: 'm-sample-4',
         topicId: 11,
         paper: 'Paper 1A (MC)',
-        paperYear: '2020',
+        paperYear: '2021',
         userDifficulty: '4',
         aiDifficulty: '5',
-        aiDifficultyReason: '5 — Requires distinguishing distillation vs reflux apparatus setups for partial vs complete alcohol oxidation.',
+        aiDifficultyReason: '5 — Tests reaction setup control (immediate distillation vs reflux) in organic oxidation.',
         errorType: 'Concept Misunderstanding',
         title: 'Oxidation of Primary Alcohols: Distillation vs Heating under Reflux',
         questionPrompt:
@@ -692,105 +410,12 @@
         myMistake:
           'Selected "Heat under reflux with excess acidified K₂Cr₂O₇". Reflux oxidizes primary alcohol all the way to carboxylic acid!',
         markingScheme:
-          '• To get ALDEHYDE (butanal): Use EXCESS primary alcohol and DISTIL OFF the aldehyde immediately as it forms (since aldehyde has lower b.p. due to absence of H-bonds).\n• To get CARBOXYLIC ACID: Heat under REFLUX with excess acidified K₂Cr₂O₇(aq) (orange → green).',
+          '• To get ALDEHYDE (butanal): Use EXCESS primary alcohol and DISTIL OFF the aldehyde immediately as it forms.\n• To get CARBOXYLIC ACID: Heat under REFLUX with excess acidified K₂Cr₂O₇(aq) (orange → green).',
         keywords: 'Distil off immediately (aldehyde); Heat under reflux with excess oxidant (carboxylic acid)',
         status: 'mastered',
         image: null,
         isSample: true,
         createdAt: '2026-12-02T16:45:00Z'
-      },
-      {
-        id: 'm-sample-5',
-        topicId: 4,
-        paper: 'Paper 1B (Structured)',
-        paperYear: '2019',
-        userDifficulty: '4',
-        aiDifficulty: '4',
-        aiDifficultyReason: '4 — Core titration practical procedure question testing stoichiometric mole accuracy.',
-        errorType: 'Experimental Procedure / Observation',
-        title: 'Titration Rinsing Rules (Pipette, Burette, Conical Flask)',
-        questionPrompt:
-          'In an acid-alkali titration, what should the pipette, burette, and conical flask be rinsed with immediately before use?',
-        myMistake:
-          'Rinsed the conical flask with the standard solution! That increases the number of moles of reactant inside the conical flask.',
-        markingScheme:
-          '• Pipette & Burette: Rinse first with distilled water, then with the SOLUTION IT IS TO CONTAIN (prevents dilution).\n• Conical Flask: Rinse with DISTILLED WATER ONLY (never with the reactant solution, otherwise extra moles are introduced!).',
-        keywords: 'Conical flask: distilled water ONLY; Burette/Pipette: solution to contain',
-        status: 'reviewing',
-        image: null,
-        isSample: true,
-        createdAt: '2026-12-03T11:30:00Z'
-      },
-      {
-        id: 'm-sample-6',
-        topicId: 14,
-        paper: 'Paper 2 (Elective)',
-        paperYear: '2024',
-        userDifficulty: '5**',
-        aiDifficulty: '5**',
-        aiDifficultyReason: '5** — Paper 2 Analytical Chemistry discriminator requiring exact Data Book IR wavenumber ranges.',
-        errorType: 'Keyword / Marking Scheme Precision',
-        title: 'Infrared (IR) Spectroscopy: Distinguishing Carboxylic Acid vs Alcohol + Ketone',
-        questionPrompt:
-          'How does the IR absorption peak of an O–H bond in a carboxylic acid differ from that in an alcohol?',
-        myMistake:
-          'Only mentioned C=O at ~1700 cm⁻¹ and forgot the characteristic broad O-H range.',
-        markingScheme:
-          '• Carboxylic acid O–H: VERY BROAD absorption band at 2500 – 3300 cm⁻¹ (overlapping C–H stretch) + strong sharp C=O peak at 1680 – 1750 cm⁻¹.\n• Alcohol O–H: Broad absorption band at 3230 – 3670 cm⁻¹ (no C=O peak).',
-        keywords: 'Carboxylic acid O-H: 2500-3300 cm⁻¹ (very broad); Alcohol O-H: 3230-3670 cm⁻¹',
-        status: 'needs_review',
-        image: null,
-        isSample: true,
-        createdAt: '2026-12-04T21:10:00Z'
-      }
-    ];
-
-    const INITIAL_MC_QUESTIONS = [
-      {
-        id: 'mc-sample-1',
-        mistakeId: 'm-sample-1',
-        topicId: 6,
-        difficulty: '5*',
-        conceptTested: 'Intermolecular forces vs Intramolecular covalent bonds during phase change',
-        question:
-          'Which of the following statements best explains why the boiling point of ammonia (NH₃, -33 °C) is significantly higher than that of phosphine (PH₃, -88 °C)?',
-        options: {
-          A: 'The N–H covalent bond is stronger than the P–H covalent bond.',
-          B: 'NH₃ has a larger molecular mass than PH₃, resulting in stronger dispersion forces.',
-          C: 'Predominant hydrogen bonds exist between NH₃ molecules, whereas only weak van der Waals’ forces exist between PH₃ molecules.',
-          D: 'NH₃ is a polar molecule whereas PH₃ is a non-polar molecule.'
-        },
-        correctOption: 'C',
-        explanation:
-          'Correct (C): Boiling overcomes intermolecular forces, not covalent bonds. NH₃ molecules form strong intermolecular hydrogen bonds, whereas PH₃ molecules only have weak van der Waals’ forces, requiring more energy to separate NH₃ molecules.\n• Trap A: Covalent bonds are NOT broken when simple molecular substances boil.\n• Trap B: PH₃ actually has a larger molecular mass (34.0 vs 17.0), so its dispersion forces are stronger, yet H-bonding in NH₃ dominates.\n• Trap D: Both NH₃ and PH₃ are trigonal pyramidal polar molecules.',
-        attempts: 0,
-        correctCount: 0,
-        lastResult: null,
-        isSample: true,
-        createdAt: '2026-12-01T10:00:00Z'
-      },
-      {
-        id: 'mc-sample-2',
-        mistakeId: 'm-sample-3',
-        topicId: 7,
-        difficulty: '5**',
-        conceptTested: 'Preferential discharge of ions in concentrated NaCl(aq) electrolysis',
-        question:
-          'Concentrated sodium chloride solution containing a few drops of universal indicator is electrolysed using inert graphite electrodes. Which of the following combinations correctly describes the observations around the cathode and anode at the start of electrolysis?\n\n(1) Colourless gas bubbles evolve at the cathode.\n(2) The solution around the cathode turns blue/purple.\n(3) A yellowish-green gas evolves at the anode.',
-        options: {
-          A: '(1) and (2) only',
-          B: '(1) and (3) only',
-          C: '(2) and (3) only',
-          D: '(1), (2) and (3)'
-        },
-        correctOption: 'D',
-        explanation:
-          'Correct (D): All three statements are correct!\n• (1) At the cathode, H⁺(aq) is a stronger oxidizing agent than Na⁺(aq), so H⁺(aq) is preferentially discharged to form H₂(g) (colourless bubbles).\n• (2) Continuous discharge of H⁺(aq) leaves excess OH⁻(aq) around the cathode, making it alkaline (universal indicator turns blue/purple).\n• (3) At the anode, due to the concentration effect of Cl⁻(aq), Cl⁻(aq) is preferentially discharged over OH⁻(aq) to form yellowish-green Cl₂(g).',
-        attempts: 0,
-        correctCount: 0,
-        lastResult: null,
-        isSample: true,
-        createdAt: '2026-12-02T10:00:00Z'
       }
     ];
 
@@ -804,8 +429,7 @@
         trap: 'NEVER mention breaking covalent O–H or S–H bonds during boiling!',
         image: null,
         status: 'needs_review',
-        isSample: true,
-        createdAt: '2026-11-28T10:15:00Z'
+        isSample: true
       },
       {
         id: 'fc-2',
@@ -816,8 +440,7 @@
         trap: 'Do NOT forget state symbols (s), (l), (g) or "1 mole of compound"!',
         image: null,
         status: 'reviewing',
-        isSample: true,
-        createdAt: '2026-11-30T14:20:00Z'
+        isSample: true
       },
       {
         id: 'fc-3',
@@ -828,44 +451,7 @@
         trap: 'Concentration effect ONLY applies to halides (Cl⁻ vs OH⁻) at the ANODE, never to Na⁺ at the cathode!',
         image: null,
         status: 'needs_review',
-        isSample: true,
-        createdAt: '2026-12-01T19:05:00Z'
-      },
-      {
-        id: 'fc-4',
-        mistakeId: 'm-sample-4',
-        topicId: 11,
-        front: 'How do you prepare an ALDEHYDE vs a CARBOXYLIC ACID from a primary alcohol using acidified K₂Cr₂O₇(aq)?',
-        back: '• Aldehyde: Use excess primary alcohol and DISTIL OFF immediately as it forms.\n• Carboxylic acid: Heat under REFLUX with excess acidified K₂Cr₂O₇(aq).',
-        trap: 'Refluxing a primary alcohol always oxidizes it completely to carboxylic acid.',
-        image: null,
-        status: 'mastered',
-        isSample: true,
-        createdAt: '2026-12-02T16:45:00Z'
-      },
-      {
-        id: 'fc-5',
-        mistakeId: 'm-sample-5',
-        topicId: 4,
-        front: 'What liquid should be used for the final rinse of (a) Pipette, (b) Burette, and (c) Conical Flask before titration?',
-        back: '(a) Pipette: Solution to be transferred.\n(b) Burette: Titrant solution to be filled.\n(c) Conical Flask: DISTILLED WATER ONLY.',
-        trap: 'Rinsing the conical flask with the reactant increases the exact number of moles inside!',
-        image: null,
-        status: 'reviewing',
-        isSample: true,
-        createdAt: '2026-12-03T11:30:00Z'
-      },
-      {
-        id: 'fc-6',
-        mistakeId: 'm-sample-6',
-        topicId: 14,
-        front: 'State the IR wavenumber ranges for O–H absorption in (a) Carboxylic acids vs (b) Alcohols.',
-        back: '(a) Carboxylic acid O–H: Very broad at 2500 – 3300 cm⁻¹ (+ C=O at 1680 – 1750 cm⁻¹).\n(b) Alcohol O–H: Broad at 3230 – 3670 cm⁻¹.',
-        trap: 'Check the Data Book values carefully—always quote the exact wavenumber range!',
-        image: null,
-        status: 'needs_review',
-        isSample: true,
-        createdAt: '2026-12-04T21:10:00Z'
+        isSample: true
       }
     ];
 
@@ -876,8 +462,7 @@
         mistakeId: 'm-sample-1',
         content: 'Boiling point comparisons (simple molecular): Always compare strength of INTERMOLECULAR FORCES (H-bonds vs dipole-dipole vs van der Waals’) + "more energy required to overcome". Never mention covalent bonds!',
         highYield: true,
-        isSample: true,
-        createdAt: '2026-11-28T10:15:00Z'
+        isSample: true
       },
       {
         id: 'note-2',
@@ -885,8 +470,7 @@
         mistakeId: 'm-sample-2',
         content: 'ΔH°f & ΔH°c definitions: Always include "1 mole of substance", "standard states at 298 K and 1 atm", and write full state symbols (s), (l), (g), (aq) in equations.',
         highYield: true,
-        isSample: true,
-        createdAt: '2026-11-30T14:20:00Z'
+        isSample: true
       },
       {
         id: 'note-3',
@@ -894,42 +478,61 @@
         mistakeId: 'm-sample-3',
         content: 'Brine electrolysis (carbon electrodes): Cathode gives H₂(g) (H⁺ is stronger oxidizing agent than Na⁺); Anode gives Cl₂(g) (concentration effect of Cl⁻). Remaining solution becomes NaOH(aq).',
         highYield: true,
-        isSample: true,
-        createdAt: '2026-12-01T19:05:00Z'
+        isSample: true
+      }
+    ];
+
+    const INITIAL_MC_QUESTIONS = [
+      {
+        id: 'mc-sample-1',
+        mistakeId: 'm-sample-1',
+        topicId: 6,
+        difficulty: '5*',
+        conceptTested: 'Intermolecular forces vs covalent bond strength in boiling point',
+        question:
+          'The boiling point of hydrogen fluoride (HF, 19.5 °C) is significantly higher than that of hydrogen chloride (HCl, -85.1 °C). Which of the following statements best explains this difference?',
+        options: {
+          A: 'The H–F covalent bond is much stronger than the H–Cl covalent bond.',
+          B: 'Fluorine has a smaller atomic radius than chlorine, resulting in stronger van der Waals’ forces.',
+          C: 'Predominant hydrogen bonds exist between HF molecules, whereas only weaker dipole-dipole attractions and van der Waals’ forces exist between HCl molecules.',
+          D: 'HF ionizes completely in water whereas HCl is a weak acid.'
+        },
+        correctOption: 'C',
+        explanation:
+          'Option C is correct: Boiling involves overcoming intermolecular forces, NOT breaking covalent bonds (eliminating A). HF forms intermolecular hydrogen bonds, which require more energy to overcome than the van der Waals’ forces between HCl molecules.',
+        attempts: 0,
+        correctCount: 0,
+        lastResult: null,
+        isSample: true
       },
       {
-        id: 'note-4',
-        topicId: 4,
-        mistakeId: 'm-sample-5',
-        content: 'Titration rinsing rule: Conical flask = distilled water ONLY. Pipette & burette = rinse with distilled water first, then the solution they will contain.',
-        highYield: true,
-        isSample: true,
-        createdAt: '2026-12-03T11:30:00Z'
-      },
-      {
-        id: 'note-5',
-        topicId: 11,
-        mistakeId: 'm-sample-4',
-        content: 'Primary alcohol + Cr₂O₇²⁻/H⁺: Immediate distillation → Aldehyde; Reflux with excess oxidant → Carboxylic acid (orange to green).',
-        highYield: false,
-        isSample: true,
-        createdAt: '2026-12-02T16:45:00Z'
-      },
-      {
-        id: 'note-6',
-        topicId: 14,
-        mistakeId: 'm-sample-6',
-        content: 'IR Spectroscopy: Carboxylic acid O–H is very broad (2500–3300 cm⁻¹) + C=O (1680–1750 cm⁻¹). Alcohol O–H is 3230–3670 cm⁻¹.',
-        highYield: true,
-        isSample: true,
-        createdAt: '2026-12-04T21:10:00Z'
+        id: 'mc-sample-2',
+        mistakeId: 'm-sample-3',
+        topicId: 7,
+        difficulty: '5**',
+        conceptTested: 'Preferential discharge of ions in concentrated NaCl(aq)',
+        question:
+          'Which of the following statements about the electrolysis of concentrated sodium chloride solution using graphite electrodes are correct?\n(1) Hydrogen gas is liberated at the cathode because H⁺(aq) is a stronger oxidizing agent than Na⁺(aq).\n(2) Chlorine gas is liberated at the anode mainly due to the high concentration of Cl⁻(aq) ions.\n(3) The solution around the cathode turns pink if a few drops of phenolphthalein are added.',
+        options: {
+          A: '(1) and (2) only',
+          B: '(1) and (3) only',
+          C: '(2) and (3) only',
+          D: '(1), (2) and (3)'
+        },
+        correctOption: 'D',
+        explanation:
+          'All three statements (1), (2), and (3) are correct! H⁺(aq) is preferentially discharged at the cathode to give H₂(g), leaving excess OH⁻(aq) ions around the cathode which turn phenolphthalein pink. At the anode, concentrated Cl⁻(aq) is preferentially discharged to form Cl₂(g).',
+        attempts: 0,
+        correctCount: 0,
+        lastResult: null,
+        isSample: true
       }
     ];
 
     // =========================================================================
-    // 5. IMAGE COMPRESSION HELPER (KEEPS DOCS WELL BELOW FIRESTORE 1MB LIMIT)
+    // 4. IMAGE COMPRESSION & CLEAN INLINE SVG ICONS
     // =========================================================================
-    function compressImageFile(file, maxWidth = 900, quality = 0.72) {
+    function compressImageFile(file, maxWidth = 1000, quality = 0.78) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (event) => {
@@ -948,8 +551,7 @@
             canvas.height = height;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, width, height);
-            const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
-            resolve(compressedDataUrl);
+            resolve(canvas.toDataURL('image/jpeg', quality));
           };
           img.onerror = (err) => reject(err);
           img.src = event.target.result;
@@ -959,361 +561,596 @@
       });
     }
 
-    // =========================================================================
-    // 6. GEMINI AI SERVICE (MULTIMODAL VISION & HKEAA 5** ANALYSIS)
-    // =========================================================================
-    async function callGeminiWithRetry(payload, userApiKey = '', maxRetries = 3) {
-      const apiKey = (userApiKey || '').trim();
-      const models = ['gemini-3.5-flash', 'gemini-3-flash-preview'];
-      let lastError = null;
+    function Icon({ name, className = 'w-4 h-4' }) {
+      const icons = {
+        flask: (
+          <>
+            <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" />
+            <path d="M8.5 2h7" />
+            <path d="M7 16h10" />
+          </>
+        ),
+        dashboard: (
+          <>
+            <rect width="7" height="9" x="3" y="3" rx="1" />
+            <rect width="7" height="5" x="14" y="3" rx="1" />
+            <rect width="7" height="9" x="14" y="12" rx="1" />
+            <rect width="7" height="5" x="3" y="16" rx="1" />
+          </>
+        ),
+        book: (
+          <>
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </>
+        ),
+        target: (
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="2" />
+          </>
+        ),
+        layers: (
+          <>
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 17 12 22 22 17" />
+            <polyline points="2 12 12 17 22 12" />
+          </>
+        ),
+        fileText: (
+          <>
+            <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </>
+        ),
+        plus: (
+          <>
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </>
+        ),
+        search: (
+          <>
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </>
+        ),
+        camera: (
+          <>
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+            <circle cx="12" cy="13" r="3" />
+          </>
+        ),
+        image: (
+          <>
+            <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+            <circle cx="9" cy="9" r="2" />
+            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+          </>
+        ),
+        checkCircle: (
+          <>
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </>
+        ),
+        alertCircle: (
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
+          </>
+        ),
+        alertTriangle: (
+          <>
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </>
+        ),
+        edit: (
+          <>
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </>
+        ),
+        trash: (
+          <>
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          </>
+        ),
+        rotate: (
+          <>
+            <polyline points="1 4 1 10 7 10" />
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+          </>
+        ),
+        chevronRight: <polyline points="9 18 15 12 9 6" />,
+        chevronLeft: <polyline points="15 18 9 12 15 6" />,
+        star: (
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+        ),
+        sparkles: (
+          <>
+            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+          </>
+        ),
+        wand: (
+          <>
+            <path d="M15 4V2" />
+            <path d="M15 16v-2" />
+            <path d="M8 9h2" />
+            <path d="M20 9h2" />
+            <path d="M17.8 11.8 19 13" />
+            <path d="M15 9h0" />
+            <path d="M17.8 6.2 19 5" />
+            <path d="m3 21 9-9" />
+            <path d="M12.2 6.2 11 5" />
+          </>
+        ),
+        loader: <path d="M21 12a9 9 0 1 1-6.219-8.56" />,
+        brain: (
+          <>
+            <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z" />
+            <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z" />
+          </>
+        ),
+        download: (
+          <>
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </>
+        ),
+        upload: (
+          <>
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </>
+        ),
+        x: (
+          <>
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </>
+        ),
+        zoomIn: (
+          <>
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            <line x1="11" y1="8" x2="11" y2="14" />
+            <line x1="8" y1="11" x2="14" y2="11" />
+          </>
+        ),
+        printer: (
+          <>
+            <polyline points="6 9 6 2 18 2 18 9" />
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+            <rect width="12" height="8" x="6" y="14" />
+          </>
+        ),
+        award: (
+          <>
+            <circle cx="12" cy="8" r="7" />
+            <polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" />
+          </>
+        ),
+        beaker: (
+          <>
+            <path d="M4.5 3h15" />
+            <path d="M6 3v16a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V3" />
+            <path d="M6 14h12" />
+          </>
+        ),
+        eye: (
+          <>
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </>
+        ),
+        eyeOff: (
+          <>
+            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+            <line x1="2" y1="2" x2="22" y2="22" />
+          </>
+        ),
+        clipboard: (
+          <>
+            <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          </>
+        ),
+        cloud: <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />,
+        settings: (
+          <>
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1Z" />
+          </>
+        ),
+        logOut: (
+          <>
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </>
+        ),
+        calendar: (
+          <>
+            <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </>
+        ),
+        gauge: (
+          <>
+            <path d="m12 14 4-4" />
+            <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+          </>
+        ),
+        google: (
+          <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v4l3 3" />
+          </>
+        )
+      };
 
-      for (const modelName of models) {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-        let delay = 900;
-
-        for (let attempt = 0; attempt <= maxRetries; attempt++) {
-          try {
-            const response = await fetch(apiUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-
-            if (!response.ok) {
-              if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
-                await new Promise((res) => setTimeout(res, delay));
-                delay *= 2;
-                continue;
-              }
-              const errBody = await response.text();
-              throw new Error(`API status ${response.status}: ${errBody.slice(0, 120)}`);
-            }
-
-            const result = await response.json();
-            const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!text) throw new Error('Empty response from Gemini AI');
-            return text;
-          } catch (err) {
-            lastError = err;
-            if (attempt === maxRetries) break;
-            await new Promise((res) => setTimeout(res, delay));
-            delay *= 2;
-          }
-        }
-      }
-      throw lastError || new Error('Gemini AI request failed');
+      return (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          {icons[name] || <circle cx="12" cy="12" r="8" />}
+        </svg>
+      );
     }
 
-    async function analyzeChemistryMistakeWithAI({ imageDataUrl, questionText, studentTrapNote, geminiApiKey }) {
-      const systemInstruction = `You are an elite HKDSE Chemistry 5** Chief Examiner and Tutor in Hong Kong.
-Analyze the uploaded image of a past-paper/exam chemistry question (and/or pasted question text) and diagnose the mistake according to strict HKEAA marking scheme standards.
-Classify into one of the exact 14 HKDSE Chemistry topics:
-1: Planet Earth
-2: Microscopic World I
-3: Metals
-4: Acids and Bases
-5: Fossil Fuels and Carbon Compounds
-6: Microscopic World II
-7: Redox Reactions, Chemical Cells & Electrolysis
-8: Chemical Reactions and Energy
-9: Rate of Reaction
-10: Chemical Equilibrium
-11: Chemistry of Carbon Compounds
-12: Patterns in the Chemical World
-13: Industrial Chemistry (Paper 2 Elective)
-14: Analytical Chemistry (Paper 2 Elective)
+    // =========================================================================
+    // 6. MULTI-PROVIDER AI SERVICE (HONG KONG READY: OPENROUTER / POE / GEMINI + OFFLINE FALLBACK)
+    // =========================================================================
+    function detectAiProvider(rawKey) {
+      const key = (rawKey || '').trim();
+      if (!key) return { provider: 'offline', key: '' };
+      if (key.startsWith('sk-or-')) return { provider: 'openrouter', key };
+      if (key.startsWith('sk-')) return { provider: 'openai_compat', key };
+      if (key.startsWith('AIza')) return { provider: 'gemini', key };
+      // Default to Poe / OpenAI-compatible bearer token for other keys in HK
+      return { provider: 'poe_or_compat', key };
+    }
 
-Rate the HKDSE difficulty strictly on the 7-tier HKDSE grade scale: "1", "2", "3", "4", "5", "5*", or "5**", where:
-- "1" or "2": Basic factual recall / simple definition
-- "3" or "4": Standard core syllabus application
-- "5": Solid upper-tier multi-step reasoning
-- "5*": Tricky HKEAA keyword precision or multi-concept linkage
-- "5**": Top 1% HKEAA discriminator trap
+    function offlineSmartChemistryAnalyzer({ questionText, studentTrapNote }) {
+      const combined = `${questionText || ''} ${studentTrapNote || ''}`.toLowerCase();
+      const yearMatch = combined.match(/\b(201[2-9]|202[0-9])\b/);
+      const paperYear = yearMatch ? yearMatch[1] : '';
 
-Also detect the exam/paper year (e.g., "2024", "2023", "Sample Paper", "Practice Paper", or "" if not visible).
-Use exact HKEAA scoring keywords (e.g., "delocalized electrons", "electrostatic attraction between oppositely charged ions", "preferentially discharged", "stronger oxidizing agent", "more energy required to overcome intermolecular forces", "1 mole of compound in standard states at 298 K and 1 atm").`;
-
-      const userParts = [
-        {
-          text: `Analyze this HKDSE Chemistry question and return structured JSON.
-${questionText ? `Transcribed/Pasted Question Context: ${questionText}\n` : ''}
-${studentTrapNote ? `Student's Note on What Happened: ${studentTrapNote}\n` : ''}
-If an image is provided, read all text, paper year headers, chemical equations, diagrams, and any handwritten student work/crosses carefully.`
-        }
+      const topicRules = [
+        { id: 14, keys: ['ir ', 'infrared', 'mass spec', 'm/z', 'chromatography', 'rf value', 'colorimetry', 'analytical'], kw: 'IR wavenumber range; molecular ion peak; Rf value', diff: '5*' },
+        { id: 13, keys: ['haber', 'contact process', 'green chemistry', 'atom economy', 'rate equation', 'order of reaction', 'arrhenius', 'industrial'], kw: 'activation energy; catalyst pathway; percentage atom economy', diff: '5*' },
+        { id: 12, keys: ['period 3', 'across the period', 'amphoteric', 'al2o3', 'transition metal', 'variable oxidation', 'coloured ion'], kw: 'giant covalent vs simple molecular structure; variable oxidation states', diff: '5' },
+        { id: 11, keys: ['aldehyde', 'ketone', 'carboxylic acid', 'ester', 'amide', 'reflux', 'distil', 'nabh4', 'lialh4', 'isomer', 'chiral', 'enantiomer', 'saponification'], kw: 'heat under reflux; distil off immediately; chiral carbon', diff: '5*' },
+        { id: 10, keys: ['equilibrium', 'kc', 'le chatelier', 'reversible', 'dynamic equilibrium'], kw: 'equilibrium position shifts to oppose change; Kc depends only on temperature', diff: '5' },
+        { id: 9, keys: ['rate of reaction', 'collision', 'surface area', 'tangent', 'initial rate'], kw: 'effective collision frequency; activation energy', diff: '4' },
+        { id: 8, keys: ['enthalpy', 'hess', 'calorimet', 'exothermic', 'endothermic', 'Δh', 'standard enthalpy'], kw: '1 mole of substance; standard states at 298 K and 1 atm; state symbols', diff: '5*' },
+        { id: 7, keys: ['redox', 'electrolysis', 'anode', 'cathode', 'oxidizing agent', 'reducing agent', 'salt bridge', 'fuel cell', 'preferentially discharged'], kw: 'preferentially discharged; stronger oxidizing/reducing agent; flow of electrons', diff: '5**' },
+        { id: 6, keys: ['hydrogen bond', 'intermolecular', 'van der waals', 'dipole', 'electronegativity', 'polar', 'molecular shape', 'tetrahedral', 'v-shaped', 'trigonal pyramidal'], kw: 'hydrogen bonds vs van der Waals’ forces; more energy required to overcome intermolecular forces', diff: '5*' },
+        { id: 5, keys: ['alkane', 'alkene', 'cracking', 'fractional distillation', 'polymer', 'addition polymerization', 'substitution', 'fossil fuel'], kw: 'unsaturated hydrocarbon; C=C double bond; decolourizes Br2(aq) rapidly', diff: '4' },
+        { id: 4, keys: ['titration', 'indicator', 'phenolphthalein', 'methyl orange', 'conical flask', 'burette', 'pipette', 'neutralization', 'salt', 'ph', 'weak acid', 'strong alkali'], kw: 'conical flask rinsed with distilled water only; burette/pipette rinsed with solution to contain', diff: '5' },
+        { id: 3, keys: ['metal', 'reactivity series', 'rust', 'galvaniz', 'sacrificial', 'displacement', 'mole', 'empirical formula', 'limiting reactant'], kw: 'sacrificial protection; more reactive metal loses electrons more readily', diff: '4' },
+        { id: 2, keys: ['ionic', 'covalent', 'metallic', 'giant', 'lattice', 'delocalized electron', 'electrostatic attraction', 'isotope', 'periodic table', 'graphite', 'diamond'], kw: 'electrostatic attraction between oppositely charged ions; delocalized electrons', diff: '5' },
+        { id: 1, keys: ['limestone', 'calcium carbonate', 'electrolysis of sea water', 'fractional distillation of liquid air', 'planet earth', 'flame test'], kw: 'brick-red flame (Ca2+); golden yellow flame (Na+); lilac flame (K+)', diff: '3' }
       ];
 
+      const matched =
+        topicRules.find((rule) => rule.keys.some((k) => combined.includes(k))) || {
+          id: 4,
+          kw: 'state symbols; exact HKEAA terminology',
+          diff: '5'
+        };
+
+      const topicObj = DSE_TOPICS.find((t) => t.id === matched.id) || DSE_TOPICS[0];
+
+      return {
+        topicId: matched.id,
+        paper: 'Paper 1B (Structured)',
+        paperYear,
+        aiDifficulty: matched.diff,
+        aiDifficultyReason: `${matched.diff} — Auto-classified under Topic ${matched.id} (${topicObj.name}) via Offline HKDSE Rule Engine.`,
+        errorType: 'Keyword / Marking Scheme Precision',
+        title: `${topicObj.name} — Key Marking Scheme Concept`,
+        questionPrompt: questionText || 'Review uploaded question photo for full stem.',
+        myMistake:
+          studentTrapNote ||
+          'Check for missing HKEAA scoring keywords, state symbols, or imprecise terminology.',
+        markingScheme: `• Key HKEAA Scoring Terms: ${matched.kw}\n• Add your OpenRouter or Poe API key in "Cloud & AI Setup" for full Vision OCR & step-by-step AI grading in Hong Kong.`,
+        keywords: matched.kw,
+        flashcardFront: `[${topicObj.name}] What are the exact HKEAA 5** keywords required for: ${
+          (questionText || topicObj.name).slice(0, 90)
+        }?`,
+        flashcardBack: `Required HKEAA Keywords: ${matched.kw}`,
+        goldenRule: `${topicObj.name}: Always include ${matched.kw}.`
+      };
+    }
+
+    async function callUniversalAI({ systemPrompt, userPrompt, imageDataUrl, markingSchemeImageDataUrl, jsonSchemaHint, userApiKey }) {
+      const { provider, key } = detectAiProvider(userApiKey);
+      if (provider === 'offline') {
+        throw new Error('OFFLINE_NO_KEY');
+      }
+
+      // 1. OpenRouter / Poe / OpenAI-Compatible Endpoint (Works natively in Hong Kong!)
+      if (provider === 'openrouter' || provider === 'poe_or_compat' || provider === 'openai_compat') {
+        const isOpenRouter = provider === 'openrouter';
+        const endpoint = isOpenRouter
+          ? 'https://openrouter.ai/api/v1/chat/completions'
+          : key.length === 43 && !key.startsWith('sk-')
+          ? 'https://api.poe.com/v1/chat/completions'
+          : 'https://api.openai.com/v1/chat/completions';
+
+        const model = isOpenRouter
+          ? 'google/gemini-2.0-flash-001'
+          : endpoint.includes('poe.com')
+          ? 'Gemini-2.5-Flash'
+          : 'gpt-4o-mini';
+
+        const userContent = [
+          {
+            type: 'text',
+            text: `${userPrompt}\n\nIMPORTANT: Return ONLY valid raw JSON matching this exact schema (no markdown fences):\n${jsonSchemaHint}`
+          }
+        ];
+
+        if (imageDataUrl) {
+          userContent.push({
+            type: 'image_url',
+            image_url: { url: imageDataUrl }
+          });
+        }
+
+        if (markingSchemeImageDataUrl) {
+          userContent.push({
+            type: 'text',
+            text: 'The following image is the OFFICIAL HKEAA MARKING SCHEME for this question. Extract its exact required keywords, underlined terms, and mark allocations:'
+          });
+          userContent.push({
+            type: 'image_url',
+            image_url: { url: markingSchemeImageDataUrl }
+          });
+        }
+
+        const headers = {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${key}`
+        };
+        if (isOpenRouter) {
+          headers['HTTP-Referer'] = window.location.origin || 'https://dse-chem.app';
+          headers['X-Title'] = 'HKDSE Chemistry 5** Tracker';
+        }
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userContent }
+            ],
+            temperature: 0.2
+          })
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          throw new Error(`AI Provider (${response.status}): ${errText.slice(0, 140)}`);
+        }
+
+        const data = await response.json();
+        const rawText = data?.choices?.[0]?.message?.content || '';
+        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+        return cleaned;
+      }
+
+      // 2. Direct Gemini API Key (For users outside HK or using VPN)
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
+      const userParts = [{ text: `${userPrompt}\n\nReturn ONLY valid JSON matching:\n${jsonSchemaHint}` }];
       if (imageDataUrl) {
         const matches = imageDataUrl.match(/^data:(.+);base64,(.+)$/);
         if (matches) {
-          userParts.push({
-            inlineData: {
-              mimeType: matches[1],
-              data: matches[2]
-            }
-          });
+          userParts.push({ inlineData: { mimeType: matches[1], data: matches[2] } });
+        }
+      }
+      if (markingSchemeImageDataUrl) {
+        const msMatches = markingSchemeImageDataUrl.match(/^data:(.+);base64,(.+)$/);
+        if (msMatches) {
+          userParts.push({ text: 'OFFICIAL HKEAA MARKING SCHEME IMAGE (extract exact keywords & mark points):' });
+          userParts.push({ inlineData: { mimeType: msMatches[1], data: msMatches[2] } });
         }
       }
 
-      const payload = {
-        contents: [{ role: 'user', parts: userParts }],
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              topicId: { type: 'INTEGER' },
-              paper: {
-                type: 'STRING',
-                enum: ['Paper 1A (MC)', 'Paper 1B (Structured)', 'Paper 2 (Elective)', 'School Mock / Quiz']
-              },
-              paperYear: { type: 'STRING' },
-              aiDifficulty: {
-                type: 'STRING',
-                enum: ['1', '2', '3', '4', '5', '5*', '5**']
-              },
-              aiDifficultyReason: { type: 'STRING' },
-              errorType: {
-                type: 'STRING',
-                enum: [
-                  'Keyword / Marking Scheme Precision',
-                  'Concept Misunderstanding',
-                  'Careless / Calculation Error',
-                  'Experimental Procedure / Observation'
-                ]
-              },
-              title: { type: 'STRING' },
-              questionPrompt: { type: 'STRING' },
-              myMistake: { type: 'STRING' },
-              markingScheme: { type: 'STRING' },
-              keywords: { type: 'STRING' },
-              flashcardFront: { type: 'STRING' },
-              flashcardBack: { type: 'STRING' },
-              goldenRule: { type: 'STRING' }
-            },
-            required: [
-              'topicId',
-              'paper',
-              'paperYear',
-              'aiDifficulty',
-              'aiDifficultyReason',
-              'errorType',
-              'title',
-              'questionPrompt',
-              'myMistake',
-              'markingScheme',
-              'keywords',
-              'flashcardFront',
-              'flashcardBack',
-              'goldenRule'
-            ]
-          }
-        }
-      };
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: userParts }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
 
-      const rawJson = await callGeminiWithRetry(payload, geminiApiKey);
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Gemini (${response.status}): ${errText.slice(0, 140)}`);
+      }
+
+      const result = await response.json();
+      const text = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      return text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    }
+
+    async function analyzeChemistryMistakeWithAI({
+      imageDataUrl,
+      markingSchemeImageDataUrl,
+      markingSchemeText,
+      questionText,
+      studentTrapNote,
+      geminiApiKey
+    }) {
+      if (!geminiApiKey || !geminiApiKey.trim()) {
+        const offlineRes = offlineSmartChemistryAnalyzer({
+          questionText: `${questionText || ''} ${markingSchemeText || ''}`,
+          studentTrapNote
+        });
+        if (markingSchemeText && markingSchemeText.trim()) {
+          offlineRes.markingScheme = markingSchemeText.trim();
+        }
+        return offlineRes;
+      }
+
+      const systemPrompt = `You are an elite HKDSE Chemistry 5** Chief Examiner in Hong Kong.
+Classify into one of the exact 14 HKDSE Chemistry topics (1: Planet Earth, 2: Microscopic World I, 3: Metals, 4: Acids and Bases, 5: Fossil Fuels and Carbon Compounds, 6: Microscopic World II, 7: Redox Reactions, Chemical Cells & Electrolysis, 8: Chemical Reactions and Energy, 9: Rate of Reaction, 10: Chemical Equilibrium, 11: Chemistry of Carbon Compounds, 12: Patterns in the Chemical World, 13: Industrial Chemistry, 14: Analytical Chemistry).
+Rate difficulty strictly on the 7-tier HKDSE scale: "1", "2", "3", "4", "5", "5*", or "5**".
+CRITICAL: If an official HKEAA Marking Scheme image or text is provided, treat it as the authoritative ground truth—preserve its exact underlined keywords, acceptable alternatives, chemical equations, and mark-by-mark breakdown.`;
+
+      const userPrompt = `Analyze this HKDSE Chemistry question and return structured JSON.
+${questionText ? `Question Context: ${questionText}\n` : ''}
+${studentTrapNote ? `Student Trap Note: ${studentTrapNote}\n` : ''}
+${markingSchemeText ? `Provided Official Marking Scheme Text:\n${markingSchemeText}\n` : ''}
+${markingSchemeImageDataUrl ? 'An official HKEAA Marking Scheme photo is attached—extract all exact keywords, underlined terms, and mark points from it.' : ''}`;
+
+      const schemaHint = `{
+  "topicId": 6,
+  "paper": "Paper 1A (MC) | Paper 1B (Structured) | Paper 2 (Elective) | School Mock / Quiz",
+  "paperYear": "2024",
+  "aiDifficulty": "5*",
+  "aiDifficultyReason": "Crisp 1-sentence reason",
+  "errorType": "Keyword / Marking Scheme Precision | Concept Misunderstanding | Careless / Calculation Error | Experimental Procedure / Observation",
+  "title": "Concise headline",
+  "questionPrompt": "Clean question text",
+  "myMistake": "Diagnosis of student trap",
+  "markingScheme": "Full HKEAA 5** marking points (aligned with provided marking scheme if given)",
+  "keywords": "semicolon-separated exact HKEAA scoring keywords",
+  "flashcardFront": "Active recall prompt",
+  "flashcardBack": "HKEAA model answer with exact scoring keywords",
+  "goldenRule": "One-sentence exam hall rule"
+}`;
+
+      const rawJson = await callUniversalAI({
+        systemPrompt,
+        userPrompt,
+        imageDataUrl,
+        markingSchemeImageDataUrl,
+        jsonSchemaHint: schemaHint,
+        userApiKey: geminiApiKey
+      });
       return JSON.parse(rawJson);
     }
 
     async function rateMistakeDifficultyWithAI(mistake, geminiApiKey) {
-      const topic = DSE_TOPICS.find((t) => t.id === mistake.topicId);
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `Rate the HKDSE Chemistry difficulty of this question on the 7-tier HKDSE scale ("1", "2", "3", "4", "5", "5*", "5**") and give a crisp 1-sentence reason.
-Topic: ${topic ? `${topic.id}. ${topic.name}` : 'HKDSE Chemistry'}
-Title: ${mistake.title}
-Question: ${mistake.questionPrompt}
-Marking Scheme: ${mistake.markingScheme}`
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              aiDifficulty: {
-                type: 'STRING',
-                enum: ['1', '2', '3', '4', '5', '5*', '5**']
-              },
-              aiDifficultyReason: { type: 'STRING' }
-            },
-            required: ['aiDifficulty', 'aiDifficultyReason']
-          }
-        }
-      };
+      if (!geminiApiKey || !geminiApiKey.trim()) {
+        const res = offlineSmartChemistryAnalyzer({ questionText: `${mistake.title} ${mistake.questionPrompt}` });
+        return { aiDifficulty: res.aiDifficulty, aiDifficultyReason: res.aiDifficultyReason };
+      }
 
-      const rawJson = await callGeminiWithRetry(payload, geminiApiKey);
+      const topic = DSE_TOPICS.find((t) => t.id === mistake.topicId);
+      const rawJson = await callUniversalAI({
+        systemPrompt: 'You are an HKDSE Chemistry Chief Examiner. Rate question difficulty on the 7-tier HKDSE grade scale ("1", "2", "3", "4", "5", "5*", "5**").',
+        userPrompt: `Topic: ${topic ? `${topic.id}. ${topic.name}` : 'HKDSE Chemistry'}\nTitle: ${mistake.title}\nQuestion: ${mistake.questionPrompt}\nMarking Scheme: ${mistake.markingScheme}`,
+        jsonSchemaHint: `{"aiDifficulty": "5*", "aiDifficultyReason": "1-sentence explanation"}`,
+        userApiKey: geminiApiKey
+      });
       return JSON.parse(rawJson);
     }
 
     async function generateConceptMCQuestionsWithAI({ sourceMistakes, count = 1, geminiApiKey }) {
+      if (!geminiApiKey || !geminiApiKey.trim()) {
+        // Built-in offline concept MC builder when no API key is set
+        return sourceMistakes.slice(0, count).map((m) => {
+          const topic = DSE_TOPICS.find((t) => t.id === m.topicId) || DSE_TOPICS[0];
+          return {
+            mistakeId: m.id,
+            topicId: m.topicId,
+            difficulty: m.aiDifficulty || m.userDifficulty || '5*',
+            conceptTested: m.title,
+            question: `[Offline Concept Check • ${topic.name}]\nWhich of the following statements accurately captures the HKEAA marking scheme requirement for: "${m.title}"?`,
+            optionA: m.myMistake ? `Trap statement: ${m.myMistake.slice(0, 120)}` : 'Covalent bonds are broken during simple molecular boiling.',
+            optionB: `Correct HKEAA Principle: ${m.keywords || m.markingScheme.split('\n')[0]}`,
+            optionC: 'Catalysts increase the equilibrium yield of the forward reaction.',
+            optionD: 'Conical flasks should be rinsed with the titrant solution before titration.',
+            correctOption: 'B',
+            explanation: `Correct (B): ${m.markingScheme}\n\n(Tip: Add a free OpenRouter or Poe API key in Cloud & AI Setup to generate brand-new AI scenario MCs in Hong Kong!)`
+          };
+        });
+      }
+
       const summaries = sourceMistakes
         .map((m, idx) => {
           const topic = DSE_TOPICS.find((t) => t.id === m.topicId);
-          return `Mistake #${idx + 1} (ID: ${m.id}, Topic ${m.topicId}: ${topic?.name || ''}, Target Difficulty: ${m.aiDifficulty || m.userDifficulty || '5*'}):
+          return `Mistake #${idx + 1} (ID: ${m.id}, Topic ${m.topicId}: ${topic?.name || ''}, Difficulty: ${m.aiDifficulty || m.userDifficulty || '5*'}):
 - Concept: ${m.title}
 - Original Question: ${m.questionPrompt}
-- Student's Trap/Misconception: ${m.myMistake}
-- HKEAA Marking Scheme: ${m.markingScheme}
-- Keywords: ${m.keywords}`;
+- Trap: ${m.myMistake}
+- Marking Scheme: ${m.markingScheme}`;
         })
         .join('\n\n');
 
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `Generate ${count} authentic HKDSE Chemistry Paper 1A-style 4-option Multiple Choice (MC) question(s) based directly on the underlying chemical concepts and student traps below.
-Do NOT copy the original question verbatim—test the EXACT SAME chemical principle and misconception in a fresh scenario (including HKEAA "(1), (2), (3)" combination-statement style or "Which of the following statements is/are correct?" style where appropriate).
-Include 3 realistic HKEAA distractors that mirror common student misconceptions.
-
-Source Mistake(s):
-${summaries}`
-              }
-            ]
-          }
-        ],
-        systemInstruction: {
-          parts: [
-            {
-              text: 'You are an HKDSE Chemistry Paper 1A Question Writer. Output rigorous, unambiguous 4-option MC questions (A, B, C, D) with detailed explanations covering why the correct option is right AND why each distractor trap is wrong.'
-            }
-          ]
-        },
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              questions: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    mistakeId: { type: 'STRING' },
-                    topicId: { type: 'INTEGER' },
-                    difficulty: {
-                      type: 'STRING',
-                      enum: ['1', '2', '3', '4', '5', '5*', '5**']
-                    },
-                    conceptTested: { type: 'STRING' },
-                    question: { type: 'STRING' },
-                    optionA: { type: 'STRING' },
-                    optionB: { type: 'STRING' },
-                    optionC: { type: 'STRING' },
-                    optionD: { type: 'STRING' },
-                    correctOption: {
-                      type: 'STRING',
-                      enum: ['A', 'B', 'C', 'D']
-                    },
-                    explanation: { type: 'STRING' }
-                  },
-                  required: [
-                    'mistakeId',
-                    'topicId',
-                    'difficulty',
-                    'conceptTested',
-                    'question',
-                    'optionA',
-                    'optionB',
-                    'optionC',
-                    'optionD',
-                    'correctOption',
-                    'explanation'
-                  ]
-                }
-              }
-            },
-            required: ['questions']
-          }
-        }
-      };
-
-      const rawJson = await callGeminiWithRetry(payload, geminiApiKey);
+      const rawJson = await callUniversalAI({
+        systemPrompt: 'You are an HKDSE Chemistry Paper 1A Question Writer. Create rigorous 4-option MC questions (A, B, C, D) testing the exact underlying concept and trap in a fresh scenario.',
+        userPrompt: `Generate ${count} HKDSE Paper 1A MC question(s) based on:\n${summaries}`,
+        jsonSchemaHint: `{"questions": [{"mistakeId": "id", "topicId": 6, "difficulty": "5*", "conceptTested": "concept", "question": "stem", "optionA": "A", "optionB": "B", "optionC": "C", "optionD": "D", "correctOption": "C", "explanation": "detailed explanation"}]}`,
+        userApiKey: geminiApiKey
+      });
       const parsed = JSON.parse(rawJson);
       return parsed.questions || [];
     }
 
     async function generateFollowUpPracticeWithAI(mistake, geminiApiKey) {
-      const topic = DSE_TOPICS.find((t) => t.id === mistake.topicId);
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `Create a brand-new HKDSE Chemistry 5**-level follow-up practice question to test if the student truly overcame this mistake.
-Topic: ${topic ? `${topic.id}. ${topic.name}` : 'HKDSE Chemistry'}
-Original Mistake Concept: ${mistake.title}
-Original Question: ${mistake.questionPrompt}
-Trap to Avoid: ${mistake.myMistake}
-HKEAA Keywords: ${mistake.keywords}`
-              }
-            ]
-          }
-        ],
-        systemInstruction: {
-          parts: [
-            {
-              text: 'You are an HKDSE Chemistry 5** tutor. Generate one realistic DSE-style practice question (2-3 marks) that tests the exact same marking scheme trap in a fresh scenario, plus its HKEAA marking scheme.'
-            }
-          ]
-        },
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              practiceQuestion: { type: 'STRING' },
-              markingSchemeAnswer: { type: 'STRING' },
-              examinerTip: { type: 'STRING' }
-            },
-            required: ['practiceQuestion', 'markingSchemeAnswer', 'examinerTip']
-          }
-        }
-      };
+      if (!geminiApiKey || !geminiApiKey.trim()) {
+        return {
+          practiceQuestion: `Self-Test Drill (${mistake.title}):\nWithout looking at your notes, write out the full HKEAA marking points and required keywords for this concept.`,
+          markingSchemeAnswer: mistake.markingScheme,
+          examinerTip: `Make sure you include: ${mistake.keywords || 'all state symbols and key chemical terms'}. (Add an OpenRouter/Poe key in Cloud & AI Setup for unlimited AI-generated questions!)`
+        };
+      }
 
-      const rawJson = await callGeminiWithRetry(payload, geminiApiKey);
+      const topic = DSE_TOPICS.find((t) => t.id === mistake.topicId);
+      const rawJson = await callUniversalAI({
+        systemPrompt: 'You are an HKDSE Chemistry 5** tutor. Generate one realistic DSE structured practice question (2-3 marks) testing the exact same trap in a fresh scenario.',
+        userPrompt: `Topic: ${topic ? `${topic.id}. ${topic.name}` : 'HKDSE Chemistry'}\nConcept: ${mistake.title}\nOriginal Q: ${mistake.questionPrompt}\nTrap: ${mistake.myMistake}\nKeywords: ${mistake.keywords}`,
+        jsonSchemaHint: `{"practiceQuestion": "question text", "markingSchemeAnswer": "marking points", "examinerTip": "5** tip"}`,
+        userApiKey: geminiApiKey
+      });
       return JSON.parse(rawJson);
     }
 
     async function generateFlashcardFromNoteWithAI(noteContent, topicName, geminiApiKey) {
-      const payload = {
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `Convert this HKDSE Chemistry revision note into a high-yield active-recall flashcard.
-Topic: ${topicName}
-Revision Note: ${noteContent}`
-              }
-            ]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              front: { type: 'STRING' },
-              back: { type: 'STRING' },
-              trap: { type: 'STRING' }
-            },
-            required: ['front', 'back', 'trap']
-          }
-        }
-      };
+      if (!geminiApiKey || !geminiApiKey.trim()) {
+        return {
+          front: `[${topicName}] State the exact HKEAA 5** rule regarding:\n"${noteContent.slice(0, 75)}..."`,
+          back: noteContent,
+          trap: 'Double-check state symbols and exact HKEAA scoring keywords.'
+        };
+      }
 
-      const rawJson = await callGeminiWithRetry(payload, geminiApiKey);
+      const rawJson = await callUniversalAI({
+        systemPrompt: 'Convert this HKDSE Chemistry revision note into an active-recall flashcard.',
+        userPrompt: `Topic: ${topicName}\nNote: ${noteContent}`,
+        jsonSchemaHint: `{"front": "question prompt", "back": "HKEAA model answer", "trap": "common exam trap"}`,
+        userApiKey: geminiApiKey
+      });
       return JSON.parse(rawJson);
     }
 
@@ -3594,57 +3431,75 @@ Revision Note: ${noteContent}`
                                     type="button"
                                     onClick={() => handleAutoRateDifficulty(mistake)}
                                     disabled={ratingDifficultyId === mistake.id}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 transition cursor-pointer disabled:opacity-60"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold transition cursor-pointer disabled:opacity-60"
                                   >
                                     <Icon
                                       name={ratingDifficultyId === mistake.id ? 'loader' : 'sparkles'}
-                                      className={`w-3 h-3 ${
+                                      className={`w-3.5 h-3.5 ${
                                         ratingDifficultyId === mistake.id ? 'animate-spin' : ''
                                       }`}
                                     />
-                                    <span>AI Auto-Rate Difficulty (1–5**)</span>
+                                    <span>Auto-Rate Difficulty with AI</span>
                                   </button>
                                 )}
                               </div>
                             </div>
 
-                            <div className="mt-3.5">
-                              <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                                {mistake.title}
-                              </h3>
-                              {mistake.questionPrompt && (
-                                <p className="text-sm text-slate-600 mt-1.5 bg-slate-50 p-3 rounded-xl border border-slate-100 whitespace-pre-line">
-                                  <span className="font-semibold text-slate-700">Question: </span>
-                                  {mistake.questionPrompt}
-                                </p>
-                              )}
-                            </div>
-
+                            {/* Uploaded Question Image + Comparison Grid */}
                             <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
-                              {mistake.image && (
-                                <div className="lg:col-span-4">
-                                  <div
-                                    onClick={() => setLightboxImage(mistake.image)}
-                                    className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 cursor-zoom-in h-48 lg:h-full min-h-[160px]"
-                                  >
-                                    <img
-                                      src={mistake.image}
-                                      alt="Uploaded question snapshot"
-                                      className="w-full h-full object-contain"
-                                    />
-                                    <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 transition flex items-center justify-center">
-                                      <span className="opacity-0 group-hover:opacity-100 bg-slate-900/80 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
-                                        <Icon name="zoomIn" className="w-3.5 h-3.5" />
-                                        Click to Zoom
+                              {(mistake.image || mistake.markingSchemeImage) && (
+                                <div className="lg:col-span-4 space-y-2.5">
+                                  {mistake.image && (
+                                    <div
+                                      onClick={() => setLightboxImage(mistake.image)}
+                                      className="relative group rounded-xl overflow-hidden border border-slate-200 bg-slate-100 cursor-zoom-in h-44 min-h-[150px]"
+                                    >
+                                      <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold">
+                                        Question Photo
                                       </span>
+                                      <img
+                                        src={mistake.image}
+                                        alt="Uploaded question snapshot"
+                                        className="w-full h-full object-contain"
+                                      />
+                                      <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 transition flex items-center justify-center">
+                                        <span className="opacity-0 group-hover:opacity-100 bg-slate-900/80 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                                          <Icon name="zoomIn" className="w-3.5 h-3.5" />
+                                          Click to Zoom
+                                        </span>
+                                      </div>
                                     </div>
-                                  </div>
+                                  )}
+
+                                  {mistake.markingSchemeImage && (
+                                    <div
+                                      onClick={() => setLightboxImage(mistake.markingSchemeImage)}
+                                      className="relative group rounded-xl overflow-hidden border border-emerald-300 bg-emerald-50/40 cursor-zoom-in h-40 min-h-[140px]"
+                                    >
+                                      <span className="absolute top-2 left-2 z-10 px-2 py-0.5 rounded-md bg-emerald-700/90 text-white text-[10px] font-bold">
+                                        Official Marking Scheme
+                                      </span>
+                                      <img
+                                        src={mistake.markingSchemeImage}
+                                        alt="Uploaded official marking scheme"
+                                        className="w-full h-full object-contain"
+                                      />
+                                      <div className="absolute inset-0 bg-emerald-950/0 group-hover:bg-emerald-950/30 transition flex items-center justify-center">
+                                        <span className="opacity-0 group-hover:opacity-100 bg-emerald-900/90 text-white text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                                          <Icon name="zoomIn" className="w-3.5 h-3.5" />
+                                          Zoom Marking Scheme
+                                        </span>
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               )}
 
                               <div
                                 className={`${
-                                  mistake.image ? 'lg:col-span-8' : 'lg:col-span-12'
+                                  mistake.image || mistake.markingSchemeImage
+                                    ? 'lg:col-span-8'
+                                    : 'lg:col-span-12'
                                 } grid grid-cols-1 md:grid-cols-2 gap-3`}
                               >
                                 <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80">
@@ -4702,6 +4557,10 @@ Revision Note: ${noteContent}`
       const [keywords, setKeywords] = useState(initialData?.keywords || '');
       const [status, setStatus] = useState(initialData?.status || 'needs_review');
       const [image, setImage] = useState(initialData?.image || initialQuickImage || null);
+      const [markingSchemeImage, setMarkingSchemeImage] = useState(
+        initialData?.markingSchemeImage || null
+      );
+      const [pasteTarget, setPasteTarget] = useState('question'); // 'question' | 'scheme'
       const [isCompressing, setIsCompressing] = useState(false);
 
       // AI Auto-Analysis States
@@ -4716,11 +4575,24 @@ Revision Note: ${noteContent}`
       const [createNote, setCreateNote] = useState(true);
 
       const fileInputRef = useRef(null);
+      const schemeFileInputRef = useRef(null);
       const hasAutoTriggeredRef = useRef(false);
 
-      const triggerAIAnalysis = async (imgToAnalyze = image, textToAnalyze = questionPrompt) => {
-        if (!imgToAnalyze && !textToAnalyze.trim()) {
-          setAiErrorMsg('Please upload/paste a photo of the question OR enter the question text first!');
+      const triggerAIAnalysis = async (
+        imgToAnalyze = image,
+        textToAnalyze = questionPrompt,
+        schemeImgToAnalyze = markingSchemeImage,
+        schemeTextToAnalyze = markingScheme
+      ) => {
+        if (
+          !imgToAnalyze &&
+          !textToAnalyze.trim() &&
+          !schemeImgToAnalyze &&
+          !schemeTextToAnalyze.trim()
+        ) {
+          setAiErrorMsg(
+            'Please upload/paste a photo of the question or marking scheme, OR enter the question text first!'
+          );
           return;
         }
 
@@ -4731,6 +4603,8 @@ Revision Note: ${noteContent}`
         try {
           const analysis = await analyzeChemistryMistakeWithAI({
             imageDataUrl: imgToAnalyze,
+            markingSchemeImageDataUrl: schemeImgToAnalyze,
+            markingSchemeText: schemeTextToAnalyze,
             questionText: textToAnalyze,
             studentTrapNote: myMistake,
             geminiApiKey
@@ -4757,7 +4631,7 @@ Revision Note: ${noteContent}`
           setAiSuccessBanner(true);
         } catch {
           setAiErrorMsg(
-            'AI analysis failed. If you are self-hosting on Netlify/Google Sites, make sure your free Gemini API Key is added in Cloud & AI Setup.'
+            'AI analysis failed. If you are self-hosting, check your OpenRouter/Poe/Gemini API Key in Cloud & AI Setup.'
           );
         } finally {
           setIsAnalyzingAI(false);
@@ -4767,17 +4641,21 @@ Revision Note: ${noteContent}`
       useEffect(() => {
         if (initialQuickImage && !hasAutoTriggeredRef.current) {
           hasAutoTriggeredRef.current = true;
-          triggerAIAnalysis(initialQuickImage, '');
+          triggerAIAnalysis(initialQuickImage, '', null, '');
         }
       }, [initialQuickImage]);
 
-      const processImageFile = async (file) => {
+      const processImageFile = async (file, target = 'question') => {
         if (!file || !file.type.startsWith('image/')) return;
         setIsCompressing(true);
         setAiErrorMsg('');
         try {
           const compressed = await compressImageFile(file);
-          setImage(compressed);
+          if (target === 'scheme') {
+            setMarkingSchemeImage(compressed);
+          } else {
+            setImage(compressed);
+          }
         } catch (err) {
           console.error('Image compression failed:', err);
         } finally {
@@ -4792,13 +4670,13 @@ Revision Note: ${noteContent}`
           for (let i = 0; i < items.length; i++) {
             if (items[i].type.indexOf('image') !== -1) {
               const blob = items[i].getAsFile();
-              if (blob) processImageFile(blob);
+              if (blob) processImageFile(blob, pasteTarget);
             }
           }
         };
         window.addEventListener('paste', handlePaste);
         return () => window.removeEventListener('paste', handlePaste);
-      }, []);
+      }, [pasteTarget]);
 
       const handleSubmit = (e) => {
         e.preventDefault();
@@ -4819,6 +4697,7 @@ Revision Note: ${noteContent}`
             keywords: keywords.trim(),
             status,
             image,
+            markingSchemeImage,
             aiFlashcardFront,
             aiFlashcardBack,
             aiGoldenRule
@@ -4846,67 +4725,159 @@ Revision Note: ${noteContent}`
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
-              {/* STEP 1: Photo Upload / Paste + Magic AI Auto-Analyse */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-50 via-indigo-50/60 to-slate-50 border border-sky-200 space-y-3">
+              {/* STEP 1: Question Photo + Optional Official Marking Scheme Photo + Magic AI Auto-Analyse */}
+              <div className="p-4 rounded-2xl bg-gradient-to-br from-sky-50 via-indigo-50/60 to-emerald-50/40 border border-sky-200 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
                     <Icon name="wand" className="w-4 h-4 text-indigo-600" />
-                    Step 1: Snap / Paste Question & Let AI Auto-Fill Everything
+                    Step 1: Snap Question + Optional Marking Scheme for Exact Keywords
                   </span>
-                  <span className="text-[11px] text-slate-500 inline-flex items-center gap-1">
-                    <Icon name="clipboard" className="w-3 h-3" /> Paste screenshot anytime (Ctrl+V / Cmd+V)
-                  </span>
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    <span className="text-slate-500">Ctrl+V target:</span>
+                    <button
+                      type="button"
+                      onClick={() => setPasteTarget('question')}
+                      className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                        pasteTarget === 'question'
+                          ? 'bg-sky-600 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      Question
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPasteTarget('scheme')}
+                      className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                        pasteTarget === 'scheme'
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      Marking Scheme
+                    </button>
+                  </div>
                 </div>
 
-                {image ? (
-                  <div className="relative rounded-2xl border border-slate-300 bg-white p-3 flex flex-col sm:flex-row items-center justify-between gap-4">
-                    <img
-                      src={image}
-                      alt="Uploaded preview"
-                      className="max-h-44 rounded-xl object-contain border border-slate-200 bg-slate-50"
-                    />
-                    <div className="flex flex-row sm:flex-col gap-2 w-full sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="flex-1 px-3 py-2 rounded-xl bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
-                      >
-                        Replace Photo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setImage(null);
-                          setAiSuccessBanner(false);
-                        }}
-                        className="flex-1 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                      >
-                        Remove
-                      </button>
+                {/* Dual Upload Grid: Left = Question Photo, Right = Optional Official Marking Scheme Photo */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Box A: Exam Question Photo */}
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-bold text-slate-700 flex items-center justify-between">
+                      <span>1. Exam Question Photo</span>
+                      {image && <span className="text-sky-600">Attached</span>}
                     </div>
+                    {image ? (
+                      <div className="relative rounded-2xl border border-slate-300 bg-white p-2.5 flex flex-col items-center gap-2">
+                        <img
+                          src={image}
+                          alt="Uploaded question preview"
+                          className="h-32 w-full rounded-xl object-contain border border-slate-200 bg-slate-50"
+                        />
+                        <div className="flex gap-2 w-full">
+                          <button
+                            type="button"
+                            onClick={() => fileInputRef.current?.click()}
+                            className="flex-1 py-1.5 rounded-lg bg-slate-100 border border-slate-300 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 cursor-pointer"
+                          >
+                            Replace
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setImage(null);
+                              setAiSuccessBanner(false);
+                            }}
+                            className="flex-1 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => {
+                          setPasteTarget('question');
+                          fileInputRef.current?.click();
+                        }}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const file = e.dataTransfer.files?.[0];
+                          if (file) processImageFile(file, 'question');
+                        }}
+                        className="h-40 border-2 border-dashed border-sky-300 hover:border-sky-500 bg-white/80 hover:bg-white rounded-2xl p-3 flex flex-col items-center justify-center text-center transition cursor-pointer"
+                      >
+                        <Icon name="camera" className="w-6 h-6 text-sky-600 mb-1" />
+                        <p className="text-xs font-bold text-slate-800">
+                          {isCompressing && pasteTarget === 'question'
+                            ? 'Optimizing photo...'
+                            : 'Upload / Paste Question Photo'}
+                        </p>
+                        <p className="text-[10px] text-slate-500 mt-0.5">
+                          MC, structured question, or your handwritten attempt
+                        </p>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div
-                    onClick={() => fileInputRef.current?.click()}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const file = e.dataTransfer.files?.[0];
-                      if (file) processImageFile(file);
-                    }}
-                    className="border-2 border-dashed border-sky-300 hover:border-sky-500 bg-white/80 hover:bg-white rounded-2xl p-5 text-center transition cursor-pointer"
-                  >
-                    <Icon name="camera" className="w-7 h-7 text-sky-600 mx-auto mb-1.5" />
-                    <p className="text-xs font-bold text-slate-800">
-                      {isCompressing
-                        ? 'Optimizing photo...'
-                        : 'Click to upload exam photo, drag & drop, or press Ctrl+V / Cmd+V to paste screenshot'}
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      AI reads printed MC/LQ questions, equations, diagrams & handwritten answers
-                    </p>
+
+                  {/* Box B: Optional HKEAA Marking Scheme Photo */}
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-bold text-emerald-800 flex items-center justify-between">
+                      <span>2. Marking Scheme Photo (Optional)</span>
+                      {markingSchemeImage && <span className="text-emerald-600">Attached</span>}
+                    </div>
+                    {markingSchemeImage ? (
+                      <div className="relative rounded-2xl border border-emerald-300 bg-white p-2.5 flex flex-col items-center gap-2">
+                        <img
+                          src={markingSchemeImage}
+                          alt="Uploaded marking scheme preview"
+                          className="h-32 w-full rounded-xl object-contain border border-emerald-200 bg-emerald-50/30"
+                        />
+                        <div className="flex gap-2 w-full">
+                          <button
+                            type="button"
+                            onClick={() => schemeFileInputRef.current?.click()}
+                            className="flex-1 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                          >
+                            Replace
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMarkingSchemeImage(null)}
+                            className="flex-1 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => {
+                          setPasteTarget('scheme');
+                          schemeFileInputRef.current?.click();
+                        }}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const file = e.dataTransfer.files?.[0];
+                          if (file) processImageFile(file, 'scheme');
+                        }}
+                        className="h-40 border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/40 hover:bg-white rounded-2xl p-3 flex flex-col items-center justify-center text-center transition cursor-pointer"
+                      >
+                        <Icon name="checkCircle" className="w-6 h-6 text-emerald-600 mb-1" />
+                        <p className="text-xs font-bold text-emerald-950">
+                          {isCompressing && pasteTarget === 'scheme'
+                            ? 'Optimizing scheme...'
+                            : 'Upload / Paste Official Marking Scheme'}
+                        </p>
+                        <p className="text-[10px] text-emerald-700 mt-0.5">
+                          AI extracts exact underlined HKEAA keywords & mark points
+                        </p>
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
 
                 <input
                   ref={fileInputRef}
@@ -4914,7 +4885,17 @@ Revision Note: ${noteContent}`
                   accept="image/*"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) processImageFile(file);
+                    if (file) processImageFile(file, 'question');
+                  }}
+                  className="hidden"
+                />
+                <input
+                  ref={schemeFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) processImageFile(file, 'scheme');
                   }}
                   className="hidden"
                 />
@@ -4922,18 +4903,28 @@ Revision Note: ${noteContent}`
                 <button
                   type="button"
                   disabled={isAnalyzingAI || isCompressing}
-                  onClick={() => triggerAIAnalysis(image, questionPrompt)}
+                  onClick={() =>
+                    triggerAIAnalysis(image, questionPrompt, markingSchemeImage, markingScheme)
+                  }
                   className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 hover:from-indigo-500 hover:via-sky-500 hover:to-teal-500 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer"
                 >
                   {isAnalyzingAI ? (
                     <>
                       <Icon name="loader" className="w-4 h-4 animate-spin" />
-                      <span>AI Examiner is reading question & writing HKEAA 5** scheme...</span>
+                      <span>
+                        {markingSchemeImage
+                          ? 'AI Examiner is extracting exact HKEAA keywords from your marking scheme...'
+                          : 'AI Examiner is reading question & writing HKEAA 5** scheme...'}
+                      </span>
                     </>
                   ) : (
                     <>
                       <Icon name="sparkles" className="w-4 h-4" />
-                      <span>Auto-Analyse Mistake with AI (No Manual Typing Needed)</span>
+                      <span>
+                        {markingSchemeImage
+                          ? 'Auto-Analyse Question + Official Marking Scheme with AI'
+                          : 'Auto-Analyse Mistake with AI (No Manual Typing Needed)'}
+                      </span>
                     </>
                   )}
                 </button>
@@ -5148,14 +5139,14 @@ Revision Note: ${noteContent}`
 
                 <div>
                   <label className="block text-xs font-bold text-emerald-700 mb-1">
-                    HKEAA Marking Scheme / Correct Concept *
+                    HKEAA Marking Scheme / Correct Concept * (Or paste text & click Auto-Analyse)
                   </label>
                   <textarea
                     rows={4}
                     required
                     value={markingScheme}
                     onChange={(e) => setMarkingScheme(e.target.value)}
-                    placeholder="Write the exact marking scheme points, equations, and observations..."
+                    placeholder="Paste official marking scheme text or let AI extract it from your uploaded marking scheme photo..."
                     className="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/30 text-sm focus:outline-none focus:border-emerald-500"
                   />
                 </div>
@@ -5502,36 +5493,45 @@ Revision Note: ${noteContent}`
                   rows={5}
                   value={fbRawText}
                   onChange={(e) => setFbRawText(e.target.value)}
-                  placeholder={`{\n  "apiKey": "AIzaSy...",\n  "authDomain": "your-app.firebaseapp.com",\n  "projectId": "your-app",\n  "storageBucket": "your-app.appspot.com",\n  "messagingSenderId": "123456789",\n  "appId": "1:123456789:web:abcdef"\n}`}
-                  className="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-sky-500"
+                  placeholder={`const firebaseConfig = {\n  apiKey: "AIzaSy...",\n  authDomain: "your-project.firebaseapp.com",\n  projectId: "your-project",\n  ...\n};`}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-sky-500"
                 />
                 {parseError && (
                   <p className="text-xs font-semibold text-rose-600">{parseError}</p>
                 )}
               </div>
 
-              {/* Section B: Optional Gemini API Key */}
+              {/* Section B: Optional Hong Kong-Compatible AI Key */}
               <div className="space-y-2">
                 <label className="block text-xs font-extrabold uppercase tracking-wider text-indigo-800">
-                  2. Gemini API Key (For Photo AI Scanner, Difficulty Rating & Concept MC)
+                  2. AI API Key — Hong Kong Compatible (OpenRouter / Poe / OpenAI)
                 </label>
-                <p className="text-xs text-slate-600">
-                  Get a free API key from{' '}
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Since Google AI Studio restricts direct Gemini keys in Hong Kong, paste an API key from{' '}
                   <a
-                    href="https://aistudio.google.com/apikey"
+                    href="https://openrouter.ai/keys"
                     target="_blank"
                     rel="noreferrer"
                     className="text-indigo-600 font-semibold underline"
                   >
-                    Google AI Studio
-                  </a>
-                  . Stored privately in your browser so the AI scanner works on Netlify, GitHub Pages, or Google Sites.
+                    OpenRouter (openrouter.ai/keys)
+                  </a>{' '}
+                  or{' '}
+                  <a
+                    href="https://poe.com/api_key"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-indigo-600 font-semibold underline"
+                  >
+                    Poe (poe.com/api_key)
+                  </a>{' '}
+                  — both work natively in Hong Kong for photo scanning, 1–5** rating & Concept MC generation! (Leave blank to use the built-in Offline HKDSE Rule Engine.)
                 </p>
                 <input
                   type="password"
                   value={keyInput}
                   onChange={(e) => setKeyInput(e.target.value)}
-                  placeholder="AIzaSy..."
+                  placeholder="sk-or-v1-... (OpenRouter) or Poe API key"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:bg-white focus:outline-none focus:border-indigo-500"
                 />
               </div>
